@@ -1,0 +1,241 @@
+openapi: 3.1.0
+info:
+  title: Framer MCP Server API
+  version: "1.0.0"
+servers:
+  - url: http://localhost:3000
+paths:
+  /healthz:
+    get:
+      summary: Health check
+      responses:
+        "200":
+          description: Server is running
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+  /v1/session/init:
+    post:
+      summary: Initialize session and obtain hashed user ID
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                rawUserId:
+                  type: string
+              required:
+                - rawUserId
+      responses:
+        "200":
+          description: Hashed user ID
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                    example: true
+                  result:
+                    type: object
+                    properties:
+                      userId:
+                        type: string
+        "400":
+          description: Invalid request body
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v1/tools:
+    get:
+      summary: Retrieve available tools
+      responses:
+        "200":
+          description: Tool manifest
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  version:
+                    type: string
+                    description: Manifest version used to signal schema changes
+                  tools:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        name:
+                          type: string
+                        description:
+                          type: string
+                        paramsSchema:
+                          type: object
+                        resultSchema:
+                          type: object
+                        examples:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              params:
+                                type: object
+                              result:
+                                type: object
+                            required:
+                              - params
+                              - result
+                        errors:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              code:
+                                type: string
+                              message:
+                                type: string
+                            required:
+                              - code
+                              - message
+                      required:
+                        - name
+                        - description
+              example:
+                version: "2025.08.16"
+                tools:
+                  - name: nodes.createFrame
+                    description: Creates a new frame node.
+                    paramsSchema: {}
+                    resultSchema: {}
+                    examples:
+                      - params:
+                          attrs:
+                            name: Landing
+                        result:
+                          node:
+                            id: "123"
+                            type: FrameNode
+                    errors:
+                      - code: BAD_REQUEST
+                        message: Invalid parameters
+                      - code: INTERNAL
+                        message: Unexpected server error
+  /v1/invoke:
+    post:
+      summary: Invoke a tool
+      parameters:
+        - in: query
+          name: id
+          required: true
+          schema:
+            type: string
+        - in: query
+          name: secret
+          required: true
+          schema:
+            type: string
+        - in: header
+          name: Idempotency-Key
+          required: false
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                tool:
+                  type: string
+                params:
+                  type: object
+              required:
+                - tool
+                - params
+      responses:
+        "200":
+          description: Successful tool result
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                    example: true
+                  result:
+                    type: object
+        "4XX":
+          description: Client error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        "5XX":
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v1/connect/plugin:
+    get:
+      summary: Plugin WebSocket connection
+      description: WebSocket upgrade handshake used by the Framer plugin.
+      parameters:
+        - in: query
+          name: user_id
+          required: true
+          schema:
+            type: string
+        - in: query
+          name: secret
+          required: true
+          schema:
+            type: string
+      responses:
+        "101":
+          description: Switching protocols to WebSocket
+components:
+  schemas:
+    ErrorResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+          example: false
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+              enum:
+                - BAD_REQUEST
+                - NOT_FOUND
+                - FORBIDDEN
+                - QUEUE_FULL
+                - TIMEOUT
+                - OFFLINE
+                - INTERNAL
+                - UNAUTHORIZED
+            message:
+              type: string
+            details:
+              nullable: true
+              type: object
+    ToolError:
+      type: object
+      properties:
+        code:
+          type: string
+        message:
+          type: string

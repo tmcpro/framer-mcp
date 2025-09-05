@@ -1,0 +1,9 @@
+{
+  "id": "f3a8c2",
+  "name": "Framer MCP",
+  "description": "Mission Control Protocol for Framer - enables API control of your Framer project",
+  "modes": [
+    "canvas"
+  ],
+  "icon": "/icon.png"
+}
